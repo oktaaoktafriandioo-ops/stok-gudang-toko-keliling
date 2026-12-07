@@ -675,3 +675,459 @@ class _StokHomeState extends State<StokHome> {
       note.dispose();
     });
   }
+  // ==========================================
+  // BUILD UTAMA APLIKASI
+  // ANGGOTA 1
+  // ==========================================
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: blue,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: const Icon(
+                Icons.inventory_2,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'STOK GUDANG',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .5,
+                    ),
+                  ),
+                  Text(
+                    'Toko Keliling.Id',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      body: IndexedStack(
+        index: tab,
+        children: [
+          _dashboard(),
+          _products(),
+          _history(),
+        ],
+      ),
+
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (v) {
+          setState(() => tab = v);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Barang',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Riwayat',
+          ),
+        ],
+      ),
+
+      floatingActionButton: tab == 1
+          ? FloatingActionButton.extended(
+              onPressed: () => _productDialog(),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah Barang'),
+            )
+          : null,
+    );
+  }
+
+  // ==========================================
+  // DASHBOARD
+  // ANGGOTA 1
+  // ==========================================
+
+  Widget _dashboard() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        const Text(
+          'Dashboard',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: navy,
+          ),
+        ),
+
+        const Text(
+          'Ringkasan persediaan gudang minuman',
+          style: TextStyle(color: Colors.black54),
+        ),
+
+        const SizedBox(height: 18),
+
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.55,
+          children: [
+            _stat(
+              'Jenis Barang',
+              products.length.toString(),
+              Icons.category,
+              blue,
+            ),
+
+            _stat(
+              'Total Stok',
+              totalStock.toString(),
+              Icons.warehouse,
+              Colors.teal,
+            ),
+
+            _stat(
+              'Barang Masuk',
+              transactions
+                  .where((t) => t.type == 'Masuk')
+                  .fold(0, (a, b) => a + b.quantity)
+                  .toString(),
+              Icons.south_west,
+              Colors.green,
+            ),
+
+            _stat(
+              'Barang Keluar',
+              transactions
+                  .where((t) => t.type == 'Keluar')
+                  .fold(0, (a, b) => a + b.quantity)
+                  .toString(),
+              Icons.north_east,
+              Colors.deepOrange,
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 16),
+
+        if (lowStock > 0)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3E0),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.deepOrange,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '$lowStock barang mencapai batas stok minimum',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF8A4300),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        const SizedBox(height: 20),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Aksi Cepat',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: navy,
+              ),
+            ),
+
+            TextButton(
+              onPressed: () => setState(() => tab = 1),
+              child: const Text('Lihat barang'),
+            ),
+          ],
+        ),
+
+        Row(
+          children: [
+            Expanded(
+              child: _action(
+                'Barang Masuk',
+                Icons.add_circle_outline,
+                Colors.green,
+                () => _transactionDialog('Masuk'),
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: _action(
+                'Barang Keluar',
+                Icons.remove_circle_outline,
+                Colors.deepOrange,
+                () => _transactionDialog('Keluar'),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+
+        const Text(
+          'Stok Barang',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: navy,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        ...products.take(5).map(_productTile),
+
+        if (products.isEmpty)
+          const Text('Belum ada data barang.'),
+      ],
+    ),
+  );
+
+  // ==========================================
+  // KARTU RINGKASAN DASHBOARD
+  // ANGGOTA 1
+  // ==========================================
+
+  Widget _stat(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) =>
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, color: color),
+
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                color: navy,
+              ),
+            ),
+
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  // ==========================================
+  // TOMBOL AKSI CEPAT
+  // ANGGOTA 1
+  // ==========================================
+
+  Widget _action(
+    String title,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) =>
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 17),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 27),
+              const SizedBox(height: 7),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  // ==========================================
+  // RIWAYAT TRANSAKSI
+  // ANGGOTA 3
+  // ==========================================
+
+  Widget _history() => Column(
+    children: [
+      const Padding(
+        padding: EdgeInsets.fromLTRB(18, 18, 18, 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Riwayat Transaksi',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: navy,
+            ),
+          ),
+        ),
+      ),
+
+      Expanded(
+        child: transactions.isEmpty
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.receipt_long_outlined,
+                      size: 54,
+                      color: Colors.black26,
+                    ),
+
+                    SizedBox(height: 10),
+
+                    Text(
+                      'Belum ada transaksi',
+                      style: TextStyle(
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                ),
+                itemCount: transactions.length,
+
+                itemBuilder: (ctx, i) {
+                  final t = transactions[i];
+                  final masuk = t.type == 'Masuk';
+
+                  return Card(
+                    color: Colors.white,
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 9),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: masuk
+                            ? const Color(0xFFE5F5EB)
+                            : const Color(0xFFFFEDE5),
+
+                        child: Icon(
+                          masuk
+                              ? Icons.south_west
+                              : Icons.north_east,
+
+                          color: masuk
+                              ? Colors.green
+                              : Colors.deepOrange,
+                        ),
+                      ),
+
+                      title: Text(
+                        t.productName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      subtitle: Text(
+                        '${t.type} • ${dateFmt.format(t.date)}'
+                        '${t.note.isNotEmpty ? '\n${t.note}' : ''}',
+                      ),
+
+                      isThreeLine: t.note.isNotEmpty,
+
+                      trailing: Text(
+                        '${masuk ? '+' : '−'}${t.quantity}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: masuk
+                              ? Colors.green
+                              : Colors.deepOrange,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    ],
+  );
+}
